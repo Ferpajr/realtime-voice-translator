@@ -28,7 +28,7 @@ def test_motor_roda_em_outro_processo_e_encerra_limpo():
     motor.carregar()
     try:
         (tipo, dados), _ = esperar_evento(motor, "erro")
-        assert "carregar os modelos" in dados["mensagem"]
+        assert "load models" in dados["mensagem"]
         assert motor.vivo
     finally:
         motor.encerrar()
@@ -44,6 +44,6 @@ def test_motor_que_cai_vira_evento_e_nao_derruba_a_interface():
     motor._processo.wait(timeout=10)
 
     (tipo, dados), _ = esperar_evento(motor, "motor_caiu", limite=10)
-    assert "fechou inesperadamente" in dados["mensagem"]
+    assert "closed unexpectedly" in dados["mensagem"]
     assert not motor.vivo
     assert motor.coletar_eventos() == []  # avisa uma vez só

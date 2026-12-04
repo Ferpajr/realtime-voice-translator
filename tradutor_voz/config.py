@@ -11,21 +11,24 @@ from dataclasses import dataclass, field
 @dataclass
 class Config:
     # ---------------- Idioma ----------------
-    idioma_destino: str = "pt"                 # idioma que você quer ouvir
+    idioma_destino: str = "zh"                 # target language (Simplified Chinese)
 
     # ---------------- Tradução ----------------
-    motor_traducao: str = "local"              # "local" (sem internet) | "internet"
+    motor_traducao: str = "hymt"               # "hymt" (Hy-MT3, GPU) | "local" (NLLB) | "internet"
+    modelo_hymt: str = "tencent/Hy-MT3-1.8B-GGUF"
+    arquivo_hymt: str = "Hy-MT3-1.8B-Q8_0.gguf"
     modelo_traducao: str = "JustFrederik/nllb-200-distilled-600M-ct2-float16"
     traduzir_para_pt_br: bool = True           # troca construções de Portugal por brasileiras
     pausa_google_seg: float = 60               # deixa o Google de lado após um bloqueio
 
     # ---------------- Voz ----------------
     falar_traducao: bool = True                # False = só legendas, sem voz
-    motor_voz: str = "piper"                   # "piper" (local, rápido) | "edge" (internet)
-    voz_piper: str = "pt_BR-faber-medium"      # outras: "pt_BR-cadu-medium", "pt_BR-jeff-medium"
+    motor_voz: str = "zipvoice"                # "zipvoice" (GPU) | "piper" (local, rápido) | "edge" (internet)
+    voz_zipvoice: str = "news-female"          # <name>.wav + <name>.txt in .../tradutor_voz/zipvoice/vozes
+    voz_piper: str = "zh_CN-huayan-medium"     # must match idioma_destino; pt: "pt_BR-faber-medium"
     velocidade_piper: float = 0.87             # menor = mais rápido (1.0 = normal)
     velocidade_piper_atrasado: float = 0.70    # quando há traduções acumuladas
-    voz_edge: str = "pt-BR-FranciscaNeural"
+    voz_edge: str = "zh-CN-XiaoxiaoNeural"     # pt: "pt-BR-FranciscaNeural"
     velocidade_edge: str = "+15%"
     velocidade_edge_atrasado: str = "+45%"
 

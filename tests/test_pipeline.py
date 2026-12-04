@@ -124,7 +124,9 @@ def test_alucinacao_e_ignorada():
 
 
 def test_mesmo_idioma_nao_e_traduzido():
-    eventos, _, _, _ = rodar([("Bom dia a todos.", "pt", 0.99)], [2], tipo_final="ignorado")
+    cfg = Config(aviso_sem_som_seg=999, idioma_destino="pt")
+    eventos, _, _, _ = rodar([("Bom dia a todos.", "pt", 0.99)], [2], cfg=cfg,
+                             tipo_final="ignorado")
     assert [d["motivo"] for t, d in eventos if t == "ignorado"] == ["mesmo_idioma"]
     assert "traducao" not in tipos(eventos)
 

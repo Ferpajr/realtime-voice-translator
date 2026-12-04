@@ -1,4 +1,4 @@
-"""Gera a voz traduzida (Piper local ou Edge pela internet) e toca no fone."""
+"""Gera a voz traduzida (ZipVoice na GPU, Piper local ou Edge pela internet) e toca no fone."""
 
 import os
 import shutil
@@ -9,6 +9,7 @@ import threading
 import time
 import wave
 
+from . import zipvoice
 from .config import Config
 
 URL_VOZES = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
@@ -22,7 +23,9 @@ class Voz:
     def __init__(self, cfg: Config, log=print):
         self.cfg = cfg
         self.log = log
+        self._zipvoice = None
         self._piper = None
+        self.vozes = []          # voices the GUI can pick (ZipVoice only)
         self.descricao = "Edge (internet)"
 
     # ---------------- Piper (local) ----------------
@@ -41,7 +44,7 @@ class Voz:
             destino = os.path.join(PASTA_VOZES, nome + extensao)
             if os.path.exists(destino) and os.path.getsize(destino) > 0:
                 continue
-            self.log(f"Baixando a voz {nome}{extensao} (só na 1ª vez)...")
+            self.log(f"Downloading voice {nome}{extensao} (first run only)...")
             temporario = destino + ".parcial"
             with requests.get(url_base + extensao, stream=True, timeout=60) as resposta:
                 resposta.raise_for_status()
@@ -54,8 +57,11 @@ class Voz:
     def _preparar_espeak(self) -> str:
         """O espeak (pronúncia do Piper) não aceita acentos no caminho no Windows
         (ex.: pasta 'programação'): copia os dados para uma pasta sem acentos."""
-        import piper
-        origem = os.path.join(os.path.dirname(piper.__file__), "espeak-ng-data")
+        try:
+            import piper_tts as pacote   # piper-tts >= 1.9: data moved here, "piper" is an alias
+        except ImportError:
+            import piper as pacote
+        origem = os.path.join(os.path.dirname(pacote.__file__), "espeak-ng-data")
         if origem.isascii():
             return origem
         base = os.environ.get("LOCALAPPDATA", "")
@@ -63,7 +69,7 @@ class Voz:
             base = "C:\\tradutor_dados"
         destino = os.path.join(base, "tradutor_voz", "espeak-ng-data")
         if not os.path.exists(os.path.join(destino, "phontab")):
-            self.log("Copiando dados de pronúncia para uma pasta sem acentos (só na 1ª vez)...")
+            self.log("Copying pronunciation data to an ASCII-only folder (first run only)...")
             shutil.copytree(origem, destino, dirs_exist_ok=True)
         return destino
 
@@ -91,11 +97,23 @@ class Voz:
         if resultado.returncode == 0 and "ok" in resultado.stdout:
             return True, ""
         linhas = (resultado.stderr or resultado.stdout).strip().splitlines()
-        return False, linhas[-1] if linhas else "sem detalhes"
+        return False, linhas[-1] if linhas else "no details"
 
     def carregar(self) -> str:
-        """Prepara a voz local (Piper). Se não der, usa a voz da internet (Edge)."""
-        if self.cfg.motor_voz != "piper":
+        """Prepara ZipVoice (GPU); se não der, Piper (local); senão a voz da internet (Edge)."""
+        if self.cfg.motor_voz == "zipvoice":
+            try:
+                servidor = zipvoice.ServidorZipVoice(self.cfg, log=self.log)
+                servidor.iniciar()
+                self._zipvoice, self.vozes = servidor, servidor.vozes
+                if self.cfg.voz_zipvoice not in self.vozes:
+                    self.cfg.voz_zipvoice = self.vozes[0]
+                self.descricao = "ZipVoice (GPU)"
+                return self.descricao
+            except Exception as erro:
+                self.log(f"⚠️ ZipVoice did not work ({type(erro).__name__}: {erro}). "
+                         "Using Piper.")
+        if self.cfg.motor_voz not in ("piper", "zipvoice"):
             return self.descricao
         try:
             from piper import PiperVoice
@@ -104,14 +122,14 @@ class Voz:
             os.environ["ESPEAK_DATA_PATH"] = pasta_espeak
             ok, detalhe = self._testar_piper_separado(modelo, pasta_espeak)
             if not ok:
-                raise RuntimeError(f"teste da voz falhou: {detalhe}")
+                raise RuntimeError(f"voice test failed: {detalhe}")
             self._piper = PiperVoice.load(modelo, espeak_data_dir=pasta_espeak)
             os.remove(self.gerar("Pronto.", atrasado=False))   # aquecimento
             self.descricao = "Piper (local)"
         except Exception as erro:
             self._piper = None
-            self.log(f"⚠️ Voz local não funcionou ({type(erro).__name__}: {erro}). "
-                     "Usando a voz da internet.")
+            self.log(f"⚠️ Local voice did not work ({type(erro).__name__}: {erro}). "
+                     "Using online voice.")
             self.descricao = "Edge (internet)"
         return self.descricao
 
@@ -120,6 +138,12 @@ class Voz:
     def gerar(self, texto: str, atrasado: bool) -> str:
         """Gera um arquivo de áudio (wav ou mp3) e devolve o caminho."""
         cfg = self.cfg
+        if self._zipvoice is not None:
+            fd, caminho = tempfile.mkstemp(suffix=".wav")
+            os.close(fd)
+            # No speed-up when 'atrasado': ZipVoice's speed cuts audio (see zipvoice.py)
+            self._zipvoice.gerar(texto, cfg.voz_zipvoice, caminho)
+            return caminho
         if self._piper is not None:
             from piper import SynthesisConfig
             fd, caminho = tempfile.mkstemp(suffix=".wav")

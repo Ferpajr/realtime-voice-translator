@@ -76,6 +76,16 @@ QTextBrowser {{ background: {SUPERFICIE}; border: 1px solid {BORDA}; border-radi
 """
 
 
+# Echo warning; also used to tell it apart from other alerts (it must stay visible).
+ALERTA_ECO = ("The translation plays on the same device being captured, so capture pauses "
+              "while it speaks. To avoid missing anything, send the meeting to another "
+              "sound output.")
+
+# Event type -> label printed to the terminal
+ROTULOS_TERMINAL = {"status": "status", "aviso": "warning", "erro": "error",
+                    "iniciado": "started", "parado": "stopped"}
+
+
 # ---------------- Ponte entre as threads do pipeline e a interface ----------------
 
 class Ponte(QObject):
@@ -94,7 +104,7 @@ class MedidorSinal(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.valor = 0.0
         self.limiar = 0.006
-        self.setToolTip("Volume do áudio capturado. A marca indica a partir de onde conta como fala.")
+        self.setToolTip("Captured audio level. The marker shows where speech detection starts.")
 
     @staticmethod
     def _escala(v: float) -> float:
@@ -146,7 +156,7 @@ class LegendaFlutuante(QWidget):
         self.original = ""
         self.traducao = ""
         self._arrastando = None
-        self.setToolTip("Arraste para mover. Rodinha do mouse: tamanho da letra.")
+        self.setToolTip("Drag to move. Mouse wheel: font size.")
 
         self._sumir = QTimer(self, singleShot=True, interval=7000)
         self._sumir.timeout.connect(self._limpar)
@@ -248,6 +258,7 @@ class JanelaPrincipal(QMainWindow):
         self.cfg = cfg or Config()
         self.configuracoes = QSettings("TradutorVoz", "TradutorVoz")
         self.cfg.falar_traducao = self.configuracoes.value("falar", True, type=bool)
+        self.cfg.voz_zipvoice = self.configuracoes.value("voz", self.cfg.voz_zipvoice)
 
         self.ponte = Ponte()
         self.ponte.evento.connect(self._ao_evento)
@@ -270,7 +281,7 @@ class JanelaPrincipal(QMainWindow):
 
         self.legenda = LegendaFlutuante(self.configuracoes)
 
-        self.setWindowTitle("Tradutor de voz")
+        self.setWindowTitle("Voice Translator")
         self.setMinimumSize(480, 620)
         self.resize(540, 720)
         self._montar()
@@ -288,7 +299,7 @@ class JanelaPrincipal(QMainWindow):
         layout.setSpacing(12)
 
         topo = QHBoxLayout()
-        self.titulo = QLabel("Tradutor de voz", objectName="titulo")
+        self.titulo = QLabel("Voice Translator", objectName="titulo")
         self.estado = QLabel()
         topo.addWidget(self.titulo)
         topo.addStretch()
@@ -302,40 +313,45 @@ class JanelaPrincipal(QMainWindow):
         grade.setVerticalSpacing(10)
 
         self.combo_fonte = QComboBox()
-        self.combo_fonte.addItem("Áudio do computador", "pc")
-        self.combo_fonte.addItem("Microfone", "microfone")
-        self.combo_fonte.setToolTip("Áudio do computador: reuniões no Zoom, Teams, Meet e vídeos.")
+        self.combo_fonte.addItem("Computer audio", "pc")
+        self.combo_fonte.addItem("Microphone", "microfone")
+        self.combo_fonte.setToolTip("Computer audio: Zoom, Teams and Meet meetings, and videos.")
         self.combo_captura = QComboBox()
         self.combo_saida = QComboBox()
-        self.botao_atualizar = QToolButton(text="Atualizar")
-        self.botao_atualizar.setToolTip("Procurar dispositivos de som de novo")
+        self.botao_atualizar = QToolButton(text="Refresh")
+        self.botao_atualizar.setToolTip("Search for sound devices again")
 
-        grade.addWidget(QLabel("Traduzir o som de", objectName="rotulo"), 0, 0)
+        grade.addWidget(QLabel("Translate audio from", objectName="rotulo"), 0, 0)
         grade.addWidget(self.combo_fonte, 0, 1, 1, 2)
-        grade.addWidget(QLabel("Capturar de", objectName="rotulo"), 1, 0)
+        grade.addWidget(QLabel("Capture from", objectName="rotulo"), 1, 0)
         grade.addWidget(self.combo_captura, 1, 1)
         grade.addWidget(self.botao_atualizar, 1, 2)
-        grade.addWidget(QLabel("Ouvir a tradução em", objectName="rotulo"), 2, 0)
+        grade.addWidget(QLabel("Play translation on", objectName="rotulo"), 2, 0)
         grade.addWidget(self.combo_saida, 2, 1, 1, 2)
+        self.combo_voz = QComboBox(enabled=False)   # filled when the engine has loaded
+        self.combo_voz.setToolTip("ZipVoice reference voices: <name>.wav + <name>.txt in "
+                                  "%LOCALAPPDATA%\\tradutor_voz\\zipvoice\\vozes")
+        grade.addWidget(QLabel("Voice", objectName="rotulo"), 3, 0)
+        grade.addWidget(self.combo_voz, 3, 1, 1, 2)
         grade.setColumnStretch(1, 1)
 
         opcoes = QHBoxLayout()
-        self.check_falar = QCheckBox("Falar a tradução")
+        self.check_falar = QCheckBox("Speak translation")
         self.check_falar.setChecked(self.cfg.falar_traducao)
-        self.check_legendas = QCheckBox("Legendas na tela")
+        self.check_legendas = QCheckBox("On-screen subtitles")
         self.check_legendas.setChecked(self.configuracoes.value("legendas", True, type=bool))
         opcoes.addWidget(self.check_falar)
         opcoes.addSpacing(16)
         opcoes.addWidget(self.check_legendas)
         opcoes.addStretch()
-        grade.addLayout(opcoes, 3, 0, 1, 3)
+        grade.addLayout(opcoes, 4, 0, 1, 3)
 
         self.alerta = QLabel(objectName="alerta", wordWrap=True)
         self.alerta.hide()
-        grade.addWidget(self.alerta, 4, 0, 1, 3)
+        grade.addWidget(self.alerta, 5, 0, 1, 3)
 
         self.medidor = MedidorSinal()
-        grade.addWidget(self.medidor, 5, 0, 1, 3)
+        grade.addWidget(self.medidor, 6, 0, 1, 3)
         layout.addWidget(painel)
 
         self.botao = QPushButton(objectName="principal")
@@ -354,6 +370,7 @@ class JanelaPrincipal(QMainWindow):
         self.combo_captura.currentIndexChanged.connect(self._verificar_eco)
         self.combo_saida.currentIndexChanged.connect(self._verificar_eco)
         self.botao_atualizar.clicked.connect(self._preencher_dispositivos)
+        self.combo_voz.currentIndexChanged.connect(self._ao_mudar_voz)
         self.check_falar.toggled.connect(self._ao_mudar_falar)
         self.check_legendas.toggled.connect(self._ao_mudar_legendas)
         self.botao.clicked.connect(self._iniciar_ou_parar)
@@ -373,12 +390,12 @@ class JanelaPrincipal(QMainWindow):
         from tradutor_voz import captura as cap
         self.combo_saida.blockSignals(True)
         self.combo_saida.clear()
-        self.combo_saida.addItem("Padrão do Windows", None)
+        self.combo_saida.addItem("Windows default", None)
         try:
             for nome in cap.listar_saidas_reproducao():
                 self.combo_saida.addItem(nome, nome)
         except Exception as erro:
-            self._alertar(f"Não foi possível listar as saídas de som ({type(erro).__name__}).")
+            self._alertar(f"Could not list sound outputs ({type(erro).__name__}).")
         salvo = self.configuracoes.value("saida")
         i = self.combo_saida.findData(salvo) if salvo else 0
         self.combo_saida.setCurrentIndex(max(0, i))
@@ -394,7 +411,7 @@ class JanelaPrincipal(QMainWindow):
             if fonte == "pc":
                 itens, padrao = cap.listar_saidas_captura()
                 for i, nome in itens:
-                    rotulo = f"{nome}  (padrão)" if i == padrao else nome
+                    rotulo = f"{nome}  (default)" if i == padrao else nome
                     self.combo_captura.addItem(rotulo, nome)
                     self.combo_captura.setItemData(self.combo_captura.count() - 1, nome,
                                                    Qt.ToolTipRole)
@@ -402,7 +419,7 @@ class JanelaPrincipal(QMainWindow):
             else:
                 itens, padrao = cap.listar_microfones()
                 for i, nome in itens:
-                    rotulo = f"{nome}  (padrão)" if i == padrao else nome
+                    rotulo = f"{nome}  (default)" if i == padrao else nome
                     self.combo_captura.addItem(rotulo, i)
                 salvo = self.configuracoes.value("captura_microfone", type=int)
             i = self.combo_captura.findData(salvo) if salvo is not None else -1
@@ -410,7 +427,7 @@ class JanelaPrincipal(QMainWindow):
                 i = next((k for k, (j, _) in enumerate(itens) if j == padrao), 0)
             self.combo_captura.setCurrentIndex(i)
         except Exception as erro:
-            self._alertar(f"Não foi possível listar os dispositivos ({type(erro).__name__}: {erro}).")
+            self._alertar(f"Could not list devices ({type(erro).__name__}: {erro}).")
         self.combo_captura.blockSignals(False)
 
     def _ao_mudar_fonte(self):
@@ -431,9 +448,7 @@ class JanelaPrincipal(QMainWindow):
             except Exception:
                 saida = ""
         if nomes_parecidos(captura, saida):
-            self._alertar("A tradução toca no mesmo dispositivo capturado, então o áudio fica "
-                          "em pausa enquanto ela fala. Para não perder nada, envie a reunião "
-                          "para outra saída de som.")
+            self._alertar(ALERTA_ECO)
         else:
             self.alerta.hide()
 
@@ -462,6 +477,24 @@ class JanelaPrincipal(QMainWindow):
         self.combo_saida.setEnabled(ligado and not self.rodando)
         self._verificar_eco()
 
+    def _preencher_vozes(self, vozes: list):
+        self.combo_voz.blockSignals(True)
+        self.combo_voz.clear()
+        for nome in vozes:
+            self.combo_voz.addItem(nome, nome)
+        self.combo_voz.setCurrentIndex(max(0, self.combo_voz.findData(self.cfg.voz_zipvoice)))
+        self.combo_voz.blockSignals(False)
+        self.combo_voz.setEnabled(bool(vozes))
+
+    def _ao_mudar_voz(self):
+        nome = self.combo_voz.currentData()
+        if nome is None:
+            return
+        self.cfg.voz_zipvoice = nome
+        if self.motor is not None:
+            self.motor.definir("voz_zipvoice", nome)   # next sentence, even while running
+        self.configuracoes.setValue("voz", nome)
+
     def _ao_mudar_legendas(self, ligado: bool):
         self.configuracoes.setValue("legendas", ligado)
         if ligado and self.rodando:
@@ -484,7 +517,7 @@ class JanelaPrincipal(QMainWindow):
             self._ao_evento(tipo, dados)
 
     def carregar_modelos(self):
-        self.estado_texto = "Carregando modelos"
+        self.estado_texto = "Loading models"
         self._atualizar_estado()
         if self.motor is not None:
             self.motor.carregar()          # o outro processo avisa com "carregado"
@@ -495,7 +528,7 @@ class JanelaPrincipal(QMainWindow):
         try:
             self.pipeline.carregar()
         except Exception as erro:
-            self.ponte.evento.emit("erro", {"mensagem": f"Falha ao carregar os modelos: "
+            self.ponte.evento.emit("erro", {"mensagem": f"Failed to load models: "
                                                         f"{type(erro).__name__}: {erro}"})
 
     def _reiniciar_motor(self):
@@ -511,7 +544,7 @@ class JanelaPrincipal(QMainWindow):
             return
         self.botao.setEnabled(False)
         if self.rodando:
-            self.estado_texto = "Parando"
+            self.estado_texto = "Stopping"
             self._atualizar_estado()
             if self.motor is not None:
                 self.motor.parar()
@@ -523,15 +556,15 @@ class JanelaPrincipal(QMainWindow):
         dispositivo = self.combo_captura.currentData()
         saida = self.combo_saida.currentData() if self.check_falar.isChecked() else None
         if dispositivo is None:
-            self._alertar("Escolha de onde capturar o som.")
+            self._alertar("Choose where to capture audio from.")
             self.botao.setEnabled(True)
             return
         chave = "captura_pc" if fonte == "pc" else "captura_microfone"
         self.configuracoes.setValue(chave, dispositivo)
         self.configuracoes.setValue("saida", saida)
 
-        self.estado_texto = ("Calibrando o microfone, fique em silêncio" if fonte == "microfone"
-                             else "Iniciando")
+        self.estado_texto = ("Calibrating microphone, stay silent" if fonte == "microfone"
+                             else "Starting")
         self._atualizar_estado()
 
         if self.motor is not None:
@@ -542,7 +575,7 @@ class JanelaPrincipal(QMainWindow):
             try:
                 self.pipeline.iniciar(fonte, dispositivo, saida)
             except Exception as erro:
-                self.ponte.evento.emit("erro", {"mensagem": f"Não foi possível iniciar: "
+                self.ponte.evento.emit("erro", {"mensagem": f"Could not start: "
                                                             f"{type(erro).__name__}: {erro}"})
         threading.Thread(target=iniciar, daemon=True).start()
 
@@ -551,12 +584,12 @@ class JanelaPrincipal(QMainWindow):
     def _ao_evento(self, tipo: str, d: dict):
         # Também mostra o andamento no terminal (ajuda a diagnosticar problemas)
         if tipo in ("status", "aviso", "erro"):
-            print(f"[{tipo}] {d['mensagem']}", flush=True)
+            print(f"[{ROTULOS_TERMINAL[tipo]}] {d['mensagem']}", flush=True)
         elif tipo == "carregado":
-            print(f"[pronto] Reconhecimento: {d['whisper']} | Tradução: {d['traducao']} "
-                  f"| Voz: {d['voz']}", flush=True)
+            print(f"[ready] Recognition: {d['whisper']} | Translation: {d['traducao']} "
+                  f"| Voice: {d['voz']}", flush=True)
         elif tipo in ("iniciado", "parado"):
-            print(f"[{tipo}]", flush=True)
+            print(f"[{ROTULOS_TERMINAL[tipo]}]", flush=True)
 
         if tipo == "nivel":
             self.medidor.atualizar(d["valor"], d["limiar"])
@@ -566,8 +599,9 @@ class JanelaPrincipal(QMainWindow):
         elif tipo == "carregado":
             self.modelos_prontos = True
             self.estado_texto = None
-            self.rodape.setText(f"Reconhecimento: {d['whisper']}      Tradução: {d['traducao']}"
-                                f"      Voz: {d['voz']}")
+            self._preencher_vozes(d.get("vozes", []))
+            self.rodape.setText(f"Recognition: {d['whisper']}      Translation: {d['traducao']}"
+                                f"      Voice: {d['voz']}")
             self._atualizar_estado()
         elif tipo == "iniciado":
             self.rodando = True
@@ -591,9 +625,9 @@ class JanelaPrincipal(QMainWindow):
             else:
                 self.estado_texto = None
                 self._atualizar_estado()
-            QMessageBox.warning(self, "Tradutor de voz", d["mensagem"])
+            QMessageBox.warning(self, "Voice Translator", d["mensagem"])
         elif tipo == "motor_caiu":
-            print(f"[erro] {d['mensagem']}", flush=True)
+            print(f"[error] {d['mensagem']}", flush=True)
             self.motor_caiu = True
             self.rodando = False
             self.modelos_prontos = False
@@ -606,14 +640,14 @@ class JanelaPrincipal(QMainWindow):
             self._adicionar_nota(d["mensagem"].lstrip("⚠️⏸️ "))
         elif tipo == "som":
             # o som chegou: some com avisos antigos, menos o de eco (que continua valendo)
-            if not self.alerta.text().startswith("A tradução"):
+            if self.alerta.text() != ALERTA_ECO:
                 self.alerta.hide()
         elif tipo == "original":
             self._ultimo_original = d["texto"]
             idioma = nome_idioma(d["idioma"])
-            confianca = "idioma mantido" if d["mantido"] else f"{d['confianca']:.0%}"
+            confianca = "language kept" if d["mantido"] else f"{d['confianca']:.0%}"
             if d.get("partes", 1) > 1:
-                confianca += f", {d['partes']} trechos juntados"
+                confianca += f", {d['partes']} segments merged"
             self._adicionar(
                 f'<div style="margin-top:10px; color:{SECUNDARIO}; font-size:12px;">'
                 f'{idioma}, {confianca}</div>'
@@ -625,18 +659,18 @@ class JanelaPrincipal(QMainWindow):
                 self.legenda.mostrar_texto(d["texto"], d.get("original", ""))
         elif tipo == "ignorado" and d["motivo"] == "mesmo_idioma":
             self._adicionar(f'<div style="color:{SECUNDARIO}; font-size:12px;">'
-                            'Já está no seu idioma.</div>')
+                            'Already in your language.</div>')
         elif tipo == "latencia":
             self._adicionar(f'<div style="color:{SECUNDARIO}; font-size:12px;">'
-                            f'Ouvida {d["total"]:.1f} s depois da fala</div>')
+                            f'Heard {d["total"]:.1f} s after speech</div>')
 
     # ---------- transcrição ----------
 
     def _mostrar_vazio(self):
         self.transcricao.setHtml(
             f'<div style="color:{SECUNDARIO}; margin:16px 8px; line-height:140%;">'
-            'As falas e as traduções aparecem aqui.<br>'
-            'Escolha de onde vem o som e clique em <b>Iniciar tradução</b>.</div>')
+            'Speech and translations appear here.<br>'
+            'Choose the audio source and click <b>Start translation</b>.</div>')
         self._vazio = True
 
     def _limpar_vazio(self):
@@ -664,20 +698,20 @@ class JanelaPrincipal(QMainWindow):
         if texto_estado:
             self.estado.setText(f'<span style="color:{SECUNDARIO};">{html.escape(texto_estado)}…</span>')
         elif self.rodando:
-            self.estado.setText(f'<span style="color:{AO_VIVO}; font-weight:600;">● Ao vivo</span>')
+            self.estado.setText(f'<span style="color:{AO_VIVO}; font-weight:600;">● Live</span>')
         elif self.modelos_prontos:
-            self.estado.setText(f'<span style="color:{CANAL_ESCURO};">Pronto</span>')
+            self.estado.setText(f'<span style="color:{CANAL_ESCURO};">Ready</span>')
         else:
-            self.estado.setText(f'<span style="color:{SECUNDARIO};">Carregando modelos…</span>')
+            self.estado.setText(f'<span style="color:{SECUNDARIO};">Loading models…</span>')
 
         ocupado = bool(texto_estado)
         if getattr(self, "motor_caiu", False):
-            self.estado.setText(f'<span style="color:{AO_VIVO};">Motor parado</span>')
-            self.botao.setText("Reiniciar motor")
+            self.estado.setText(f'<span style="color:{AO_VIVO};">Engine stopped</span>')
+            self.botao.setText("Restart engine")
             self.botao.setProperty("aoVivo", False)
             self.botao.setEnabled(True)
         else:
-            self.botao.setText("Parar tradução" if self.rodando else "Iniciar tradução")
+            self.botao.setText("Stop translation" if self.rodando else "Start translation")
             self.botao.setProperty("aoVivo", self.rodando)
             self.botao.setEnabled(self.modelos_prontos and not ocupado)
         self.botao.style().unpolish(self.botao)
@@ -699,7 +733,7 @@ class JanelaPrincipal(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Tradutor de voz")
+    app.setApplicationName("Voice Translator")
     app.setApplicationVersion(__version__)
     janela = JanelaPrincipal()
     janela.show()

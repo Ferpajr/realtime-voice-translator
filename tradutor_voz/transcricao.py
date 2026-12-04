@@ -18,7 +18,7 @@ def configurar_cuda_windows():
     except ImportError:
         return
     for base in list(nvidia.__path__):
-        for sub in ("cublas", "cudnn", "cuda_runtime", "cuda_nvrtc"):
+        for sub in ("cublas", "cudnn", "cuda_runtime", "cuda_nvrtc", "cufft", "curand"):
             pasta = os.path.join(base, sub, "bin")
             if os.path.isdir(pasta):
                 os.add_dll_directory(pasta)
@@ -59,7 +59,7 @@ class Transcritor:
         if tem_gpu_nvidia(cfg):
             nome = nome_modelo_whisper(cfg, gpu=True)
             try:
-                self.log(f"Carregando Whisper '{nome}' na GPU NVIDIA...")
+                self.log(f"Loading Whisper '{nome}' on NVIDIA GPU...")
                 modelo = WhisperModel(nome, device="cuda", compute_type="float16")
                 # Teste rápido: força o carregamento das DLLs da NVIDIA agora
                 segmentos, _ = modelo.transcribe(np.zeros(cfg.taxa_amostragem, dtype=np.float32))
@@ -68,16 +68,16 @@ class Transcritor:
                 self.descricao = f"GPU ({nome})"
                 return self.descricao
             except Exception as erro:
-                self.log(f"⚠️ GPU não funcionou ({type(erro).__name__}: {erro}). "
-                         "Dica: pip install -r requirements-gpu.txt")
+                self.log(f"⚠️ GPU did not work ({type(erro).__name__}: {erro}). "
+                         "Tip: pip install -r requirements-gpu.txt")
         elif cfg.usar_gpu:
-            self.log("Nenhuma placa NVIDIA encontrada: usando o perfil para processador.")
+            self.log("No NVIDIA GPU found: using the CPU profile.")
 
         nome = nome_modelo_whisper(cfg, gpu=False)
-        self.log(f"Carregando Whisper '{nome}' no processador ({cfg.threads_cpu} núcleos)...")
+        self.log(f"Loading Whisper '{nome}' on CPU ({cfg.threads_cpu} cores)...")
         self.modelo = WhisperModel(nome, device="cpu", compute_type="int8",
                                    cpu_threads=cfg.threads_cpu)
-        self.descricao = f"processador ({nome})"
+        self.descricao = f"CPU ({nome})"
         return self.descricao
 
     def transcrever(self, audio: np.ndarray, contexto=None, idioma=None):

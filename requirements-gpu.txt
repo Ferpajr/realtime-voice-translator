@@ -1,2 +1,7 @@
 nvidia-cublas-cu12==12.*
 nvidia-cudnn-cu12==9.*
+nvidia-cuda-runtime-cu12==12.*   # cudart for the llama-server (Hy-MT3) CUDA build
+nvidia-cufft-cu12==11.*        # needed by the sherpa-onnx CUDA provider
+nvidia-curand-cu12==10.*
+# ZipVoice TTS (sherpa-onnx CUDA 12 build, runs in its own process)
+sherpa-onnx @ https://huggingface.co/csukuangfj2/sherpa-onnx-wheels/resolve/main/cuda/2.0.1/sherpa_onnx-2.0.1+cuda12.cudnn9-cp312-cp312-win_amd64.whl ; sys_platform == "win32" and python_version == "3.12"

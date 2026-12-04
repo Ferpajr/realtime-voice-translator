@@ -85,7 +85,8 @@ class Pipeline:
         whisper = self.transcritor.carregar()
         traducao = self.tradutor.carregar()
         voz = self.voz.carregar()
-        self._emitir("carregado", whisper=whisper, traducao=traducao, voz=voz)
+        self._emitir("carregado", whisper=whisper, traducao=traducao, voz=voz,
+                     vozes=list(getattr(self.voz, "vozes", [])))
 
     @property
     def rodando(self) -> bool:
@@ -122,7 +123,7 @@ class Pipeline:
             else:
                 self._bloquear_eco = False
                 if limiar is None:
-                    self._status("Calibrando o microfone: fique em silêncio por 2 segundos...")
+                    self._status("Calibrating microphone: stay silent for 2 seconds...")
                     limiar = cap.calibrar_ruido(dispositivo, cfg)
 
                 def captura():
@@ -173,7 +174,7 @@ class Pipeline:
             captura()
         except Exception as erro:
             if not self._parar.is_set():
-                self._emitir("erro", mensagem=f"Falha na captura de áudio: "
+                self._emitir("erro", mensagem=f"Audio capture failed: "
                                               f"{type(erro).__name__}: {erro}")
                 self._parar.set()
 
@@ -207,14 +208,14 @@ class Pipeline:
                 elif not avisou and time.time() - inicio > cfg.aviso_sem_som_seg:
                     avisou = True
                     self._emitir("sem_som", mensagem=(
-                        f"Nenhum som chegou em {cfg.aviso_sem_som_seg:.0f}s. Confira se o "
-                        "áudio está tocando no dispositivo escolhido."))
+                        f"No audio received in {cfg.aviso_sem_som_seg:.0f}s. Check that audio "
+                        "is playing on the selected device."))
 
             for frase in segmentador.adicionar(bloco):
                 self.fila_frases.put((frase, time.time()))
                 if self.fila_frases.qsize() > 2:
-                    self._emitir("aviso", mensagem=f"{self.fila_frases.qsize()} frases na "
-                                                   "fila (o processamento está atrasando)")
+                    self._emitir("aviso", mensagem=f"{self.fila_frases.qsize()} sentences "
+                                                   "queued (processing is falling behind)")
 
     def _laco_trabalho(self):
         """Transcreve cada trecho, junta frases incompletas e manda traduzir."""
@@ -250,7 +251,7 @@ class Pipeline:
                     continue
                 self._finalizar_trecho(trecho)
             except Exception as erro:
-                self._emitir("aviso", mensagem=f"Erro ao processar uma frase: "
+                self._emitir("aviso", mensagem=f"Error processing a sentence: "
                                                f"{type(erro).__name__}: {erro}")
 
     def _transcrever_trecho(self, audio, fim_da_fala, estado, pendente):
@@ -327,7 +328,7 @@ class Pipeline:
         traducao = self.tradutor.traduzir(texto, idioma)
         t_traducao = time.time()
         if not traducao:
-            self._emitir("aviso", mensagem="Nenhum tradutor respondeu.")
+            self._emitir("aviso", mensagem="No translator responded.")
             return
         self._emitir("traducao", texto=traducao, original=texto, idioma=idioma)
 
@@ -346,7 +347,7 @@ class Pipeline:
             try:
                 caminho = self.voz.gerar(frase, atrasado)
             except Exception as erro:
-                self._emitir("aviso", mensagem=f"Não consegui gerar a voz "
+                self._emitir("aviso", mensagem=f"Could not generate speech "
                                                f"({type(erro).__name__}).")
                 continue
             if i == 0:
@@ -368,7 +369,7 @@ class Pipeline:
                 self._tocando.set()
                 self.reprodutor.tocar(caminho, self._parar)
             except Exception as erro:
-                self._emitir("aviso", mensagem=f"Erro ao tocar a voz ({type(erro).__name__}).")
+                self._emitir("aviso", mensagem=f"Error playing speech ({type(erro).__name__}).")
             finally:
                 time.sleep(0.15)   # margem para o fim do som não ser capturado
                 self._tocando.clear()

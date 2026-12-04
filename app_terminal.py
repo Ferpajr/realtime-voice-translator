@@ -36,7 +36,7 @@ def perguntar_numero(texto, validos, padrao):
             return padrao
         if resposta.isdigit() and int(resposta) in validos:
             return int(resposta)
-        print("❌ Número inválido, tente de novo.")
+        print("❌ Invalid number, try again.")
 
 
 def mostrar_evento(tipo: str, d: dict):
@@ -47,48 +47,48 @@ def mostrar_evento(tipo: str, d: dict):
     elif tipo == "erro":
         log(f"❌ {d['mensagem']}")
     elif tipo == "carregado":
-        log(f"✅ Whisper: {d['whisper']} | Tradução: {d['traducao']} | Voz: {d['voz']}\n")
+        log(f"✅ Whisper: {d['whisper']} | Translation: {d['traducao']} | Voice: {d['voz']}\n")
     elif tipo == "iniciado":
         if d["eco"]:
-            log("⚠️  Captura e tradução no MESMO dispositivo: o áudio é ignorado enquanto a\n"
-                "   tradução toca. Para não perder nada, mande a reunião para outra saída.")
-        log("👂 Pronto! Ctrl+C para sair.\n")
+            log("⚠️  Capture and translation on the SAME device: audio is ignored while the\n"
+                "   translation plays. To avoid missing anything, send the meeting to another output.")
+        log("👂 Ready! Ctrl+C to quit.\n")
     elif tipo == "som":
-        log("🔊 Som detectado! Captura funcionando.\n")
+        log("🔊 Audio detected! Capture is working.\n")
     elif tipo == "sem_som":
         log(f"🔇 {d['mensagem']}\n")
     elif tipo == "original":
-        rotulo = "mantido" if d["mantido"] else f"{d['confianca']:.0%}"
+        rotulo = "kept" if d["mantido"] else f"{d['confianca']:.0%}"
         if d.get("partes", 1) > 1:
-            rotulo += f" - {d['partes']} trechos juntados"
+            rotulo += f" - {d['partes']} segments merged"
         log(f"🌐 [{nome_idioma(d['idioma'])} - {rotulo}] {d['texto']}")
     elif tipo == "ignorado":
-        motivos = {"alucinacao": "👻 Ignorado (inventado pelo Whisper)",
-                   "confianca": "🤔 Ignorado (idioma incerto)",
-                   "mesmo_idioma": "   (já está no seu idioma)"}
+        motivos = {"alucinacao": "👻 Ignored (Whisper hallucination)",
+                   "confianca": "🤔 Ignored (uncertain language)",
+                   "mesmo_idioma": "   (already in your language)"}
         if d["motivo"] == "mesmo_idioma":
             log(f"{motivos['mesmo_idioma']}\n")
         else:
             log(f"{motivos[d['motivo']]}: {d['texto']}\n")
     elif tipo == "traducao":
-        log(f"🇧🇷 {d['texto']}")
+        log(f"➡️ {d['texto']}")
     elif tipo == "metricas":
-        log(f"   📊 Fila {d['fila']:.1f}s | Whisper {d['whisper']:.1f}s | "
-            f"Tradução {d['traducao']:.1f}s | Voz {d['voz']:.1f}s"
-            + (" | ⏩ acelerando" if d["atrasado"] else ""))
+        log(f"   📊 Queue {d['fila']:.1f}s | Whisper {d['whisper']:.1f}s | "
+            f"Translation {d['traducao']:.1f}s | Voice {d['voz']:.1f}s"
+            + (" | ⏩ speeding up" if d["atrasado"] else ""))
     elif tipo == "latencia":
-        aviso = (f" (esperou {d['espera']:.1f}s a anterior terminar)"
+        aviso = (f" (waited {d['espera']:.1f}s for the previous one)"
                  if d["espera"] > 0.3 else "")
-        log(f"   ⏱️ {d['total']:.1f}s até ouvir a tradução{aviso}\n")
+        log(f"   ⏱️ {d['total']:.1f}s until the translation was heard{aviso}\n")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Tradutor de voz em tempo real")
+    parser = argparse.ArgumentParser(description="Real-time voice translator")
     parser.add_argument("--fonte", choices=["pc", "microfone"])
-    parser.add_argument("--captura", type=int, help="número da saída (pc) ou do microfone")
-    parser.add_argument("--saida", type=int, help="número da saída onde a tradução toca")
-    parser.add_argument("--sem-voz", action="store_true", help="só mostra o texto")
-    parser.add_argument("--sem-gpu", action="store_true", help="simula um PC sem NVIDIA")
+    parser.add_argument("--captura", type=int, help="output number (pc) or microphone number")
+    parser.add_argument("--saida", type=int, help="output number where the translation plays")
+    parser.add_argument("--sem-voz", action="store_true", help="text only, no voice")
+    parser.add_argument("--sem-gpu", action="store_true", help="simulate a PC without NVIDIA")
     args = parser.parse_args()
 
     from tradutor_voz import captura as cap
@@ -96,16 +96,16 @@ def main():
     cfg = Config(falar_traducao=not args.sem_voz, usar_gpu=not args.sem_gpu)
 
     print("=" * 55)
-    print(f"   🌎 TRADUTOR DE VOZ EM TEMPO REAL - v{__version__}")
+    print(f"   🌎 REAL-TIME VOICE TRANSLATOR - v{__version__}")
     print("=" * 55)
 
     # Fonte
     fonte = args.fonte
     if fonte is None:
-        print("🔊 O que você quer traduzir?")
-        print("   [1] Áudio do PC  (reuniões no Zoom/Teams/Meet, vídeos, etc.)")
-        print("   [2] Microfone    (som do ambiente)")
-        fonte = "pc" if perguntar_numero("\nDigite 1 ou 2 (Enter = 1): ", [1, 2], 1) == 1 \
+        print("🔊 What do you want to translate?")
+        print("   [1] Computer audio  (Zoom/Teams/Meet meetings, videos, etc.)")
+        print("   [2] Microphone      (room sound)")
+        fonte = "pc" if perguntar_numero("\nType 1 or 2 (Enter = 1): ", [1, 2], 1) == 1 \
             else "microfone"
 
     # Dispositivo de captura
@@ -113,10 +113,10 @@ def main():
         saidas, padrao = cap.listar_saidas_captura()
         escolha = args.captura
         if escolha is None:
-            print("\n💻 De qual saída de som capturar o áudio?")
+            print("\n💻 Which sound output should be captured?")
             for i, nome in saidas:
-                print(f"   [{i}] {nome}" + ("  ← padrão do Windows" if i == padrao else ""))
-            escolha = perguntar_numero("\nDigite o número (Enter = padrão): ",
+                print(f"   [{i}] {nome}" + ("  ← Windows default" if i == padrao else ""))
+            escolha = perguntar_numero("\nType the number (Enter = default): ",
                                        [i for i, _ in saidas], padrao)
         dispositivo = dict(saidas)[escolha]
         descricao = dispositivo
@@ -124,10 +124,10 @@ def main():
         microfones, padrao = cap.listar_microfones()
         escolha = args.captura
         if escolha is None:
-            print("\n🎤 Microfones encontrados:")
+            print("\n🎤 Microphones found:")
             for i, nome in microfones:
-                print(f"   [{i}] {nome}" + ("  ← padrão do Windows" if i == padrao else ""))
-            escolha = perguntar_numero("\nDigite o número (Enter = padrão): ",
+                print(f"   [{i}] {nome}" + ("  ← Windows default" if i == padrao else ""))
+            escolha = perguntar_numero("\nType the number (Enter = default): ",
                                        [i for i, _ in microfones], padrao)
         dispositivo = escolha
         descricao = cap.nome_microfone(escolha)
@@ -138,16 +138,16 @@ def main():
         nomes = cap.listar_saidas_reproducao()
         escolha = args.saida
         if escolha is None:
-            print("\n🎧 Onde você quer OUVIR a tradução?")
+            print("\n🎧 Where do you want to HEAR the translation?")
             for i, nome in enumerate(nomes):
                 print(f"   [{i}] {nome}")
-            escolha = perguntar_numero("\nDigite o número (Enter = padrão do Windows): ",
+            escolha = perguntar_numero("\nType the number (Enter = Windows default): ",
                                        range(len(nomes)), -1)
         saida_traducao = None if escolha == -1 else nomes[escolha]
 
-    print(f"\n{'💻' if fonte == 'pc' else '🎤'} Capturando:  {descricao}")
-    print(f"🎧 Tradução em: {saida_traducao or 'padrão do Windows'}")
-    print(f"🗣️  Traduzindo para: {nome_idioma(cfg.idioma_destino)}\n")
+    print(f"\n{'💻' if fonte == 'pc' else '🎤'} Capturing:      {descricao}")
+    print(f"🎧 Translation on: {saida_traducao or 'Windows default'}")
+    print(f"🗣️  Translating to: {nome_idioma(cfg.idioma_destino)}\n")
 
     pipeline = Pipeline(cfg, ao_evento=mostrar_evento)
     pipeline.carregar()
@@ -161,7 +161,7 @@ def main():
         pass
     finally:
         pipeline.parar()
-        print("\n👋 Encerrado.")
+        print("\n👋 Stopped.")
 
 
 if __name__ == "__main__":

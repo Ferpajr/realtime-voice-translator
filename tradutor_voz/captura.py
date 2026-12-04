@@ -5,6 +5,7 @@ projeto (e os testes) funcione mesmo sem elas.
 """
 
 import os
+import sys
 import threading
 import warnings
 
@@ -70,7 +71,28 @@ def _carregar_soundcard():
     como falha. Por isso ela tem que ser importada ANTES de _inicializar_com_na_thread().
     """
     import soundcard as sc
+    _corrigir_propvariant()
     return sc
+
+
+def _corrigir_propvariant():
+    """Work around a heap overflow in soundcard (<= 0.4.6) on Windows.
+
+    soundcard declares PROPVARIANT as 16 bytes, but on 64-bit Windows it is 24.
+    IPropertyStore::GetValue writes the full struct, so every device-name read
+    overflows the allocation by 8 bytes and corrupts the heap (random
+    0xc0000374 crashes). Allocate at least the real size instead.
+    """
+    mf = sys.modules.get("soundcard.mediafoundation")
+    if mf is None or getattr(mf._PropVariant, "_tamanho_corrigido", False):
+        return
+    tamanho = max(mf._ffi.sizeof("PROPVARIANT"), 24)
+
+    def __init__(self):
+        self.ptr = mf._ffi.cast("PROPVARIANT *", mf._ole32.CoTaskMemAlloc(tamanho))
+
+    mf._PropVariant.__init__ = __init__
+    mf._PropVariant._tamanho_corrigido = True
 
 
 def _inicializar_com_na_thread():
@@ -87,7 +109,7 @@ def _inicializar_com_na_thread():
 def listar_saidas_captura():
     """Saídas de som cujo áudio pode ser capturado.
     Devolve ([(indice, nome), ...], indice_padrao)."""
-    import soundcard as sc
+    sc = _carregar_soundcard()
 
     saidas = sc.all_speakers()
     padrao = sc.default_speaker()
@@ -96,7 +118,7 @@ def listar_saidas_captura():
 
 
 def nome_saida_padrao() -> str:
-    import soundcard as sc
+    sc = _carregar_soundcard()
     return sc.default_speaker().name
 
 

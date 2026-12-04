@@ -1,13 +1,13 @@
 """Nomes e códigos de idioma usados pelo Whisper, pelo NLLB e pelo Google."""
 
 NOMES_IDIOMAS = {
-    "en": "Inglês", "es": "Espanhol", "pt": "Português", "fr": "Francês",
-    "de": "Alemão", "it": "Italiano", "ja": "Japonês", "zh": "Chinês",
-    "ko": "Coreano", "ru": "Russo", "ar": "Árabe", "hi": "Hindi",
-    "nl": "Holandês", "tr": "Turco", "pl": "Polonês", "uk": "Ucraniano",
-    "sv": "Sueco", "da": "Dinamarquês", "no": "Norueguês", "fi": "Finlandês",
-    "cs": "Tcheco", "el": "Grego", "he": "Hebraico", "id": "Indonésio",
-    "th": "Tailandês", "vi": "Vietnamita", "ro": "Romeno", "hu": "Húngaro",
+    "en": "English", "es": "Spanish", "pt": "Portuguese", "fr": "French",
+    "de": "German", "it": "Italian", "ja": "Japanese", "zh": "Chinese",
+    "ko": "Korean", "ru": "Russian", "ar": "Arabic", "hi": "Hindi",
+    "nl": "Dutch", "tr": "Turkish", "pl": "Polish", "uk": "Ukrainian",
+    "sv": "Swedish", "da": "Danish", "no": "Norwegian", "fi": "Finnish",
+    "cs": "Czech", "el": "Greek", "he": "Hebrew", "id": "Indonesian",
+    "th": "Thai", "vi": "Vietnamese", "ro": "Romanian", "hu": "Hungarian",
 }
 
 # Whisper -> NLLB

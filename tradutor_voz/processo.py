@@ -55,7 +55,7 @@ def _executar_motor(cfg_json: str):
     try:
         pipeline.carregar()
     except Exception as erro:
-        ao_evento("erro", {"mensagem": f"Falha ao carregar os modelos: "
+        ao_evento("erro", {"mensagem": f"Failed to load models: "
                                        f"{type(erro).__name__}: {erro}"})
 
     for linha in sys.stdin:                      # termina se a janela fechar
@@ -74,7 +74,7 @@ def _executar_motor(cfg_json: str):
             elif nome == "sair":
                 break
         except Exception as erro:
-            ao_evento("erro", {"mensagem": f"Não foi possível '{nome}': "
+            ao_evento("erro", {"mensagem": f"Command '{nome}' failed: "
                                            f"{type(erro).__name__}: {erro}"})
     if pipeline.rodando:
         pipeline.parar()
@@ -151,8 +151,8 @@ class MotorEmProcesso:
             self._avisou_queda = True
             codigo = self._processo.returncode
             eventos.append(("motor_caiu", {"mensagem": (
-                f"O motor de tradução fechou inesperadamente (código {codigo}). "
-                "Veja o terminal para detalhes. Clique em Reiniciar motor para tentar de novo.")}))
+                f"The translation engine closed unexpectedly (exit code {codigo}). "
+                "See the terminal for details. Click Restart engine to try again.")}))
         return eventos
 
     def encerrar(self, espera: float = 5):
